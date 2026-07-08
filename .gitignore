@@ -1,0 +1,13 @@
+# 실제 인증키가 들어가는 설정 파일 (커밋 금지)
+config.json
+
+# 의존성
+node_modules/
+
+# 로그·환경
+*.log
+.env
+.env.local
+
+# OS
+.DS_Store

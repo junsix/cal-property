@@ -1,0 +1,4 @@
+{
+  "_안내": "이 파일을 config.json 으로 복사하고 serviceKey에 data.go.kr 일반 인증키(Decoding)를 넣으세요.",
+  "serviceKey": "여기에-data.go.kr-디코딩-인증키-붙여넣기"
+}

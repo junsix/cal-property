@@ -1,0 +1,736 @@
+<title>재개발·재건축 분담금 계산기</title>
+<style>
+  :root{
+    --bg:#E9ECF1; --panel:#FFFFFF; --panel-2:#F4F6F9;
+    --ink:#14181F; --ink-2:#3A424F; --muted:#66707F; --faint:#8A93A1;
+    --line:#D7DCE3; --line-strong:#C2CAD4;
+    --accent:#1E3A5F; --accent-2:#356C92; --accent-soft:#E8F0F6;
+    --pay:#A4313E; --pay-soft:#FAEBED; --pay-line:#E7C4C9;
+    --refund:#1C7A50; --refund-soft:#E7F3EC; --refund-line:#BFE0CC;
+    --warn:#8C5E0E; --warn-soft:#FAF2DF; --warn-line:#EAD9A8;
+    --radius:13px; --radius-sm:9px;
+    --sans:'Apple SD Gothic Neo','Pretendard','Malgun Gothic',system-ui,-apple-system,'Segoe UI',sans-serif;
+    --mono:ui-monospace,'SF Mono','SFMono-Regular',Menlo,'Cascadia Mono',Consolas,monospace;
+    --shadow:0 1px 2px rgba(20,30,50,.04),0 8px 24px -12px rgba(20,40,70,.14);
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--sans); font-size:14px; line-height:1.55;
+    -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility;
+  }
+  .num{font-family:var(--mono); font-variant-numeric:tabular-nums; font-feature-settings:"tnum" 1;}
+  .wrap{max-width:1240px; margin:0 auto; padding:0 20px 64px;}
+
+  /* ---------- Header ---------- */
+  header.masthead{
+    background:
+      linear-gradient(180deg,rgba(30,58,95,.04),rgba(30,58,95,0)),
+      repeating-linear-gradient(0deg,transparent,transparent 27px,rgba(30,58,95,.045) 27px,rgba(30,58,95,.045) 28px),
+      repeating-linear-gradient(90deg,transparent,transparent 27px,rgba(30,58,95,.045) 27px,rgba(30,58,95,.045) 28px),
+      var(--panel);
+    border-bottom:1px solid var(--line-strong);
+  }
+  .masthead-inner{max-width:1240px; margin:0 auto; padding:26px 20px 22px;}
+  .eyebrow{
+    font-size:11.5px; letter-spacing:.18em; text-transform:uppercase;
+    color:var(--accent-2); font-weight:700; margin:0 0 7px;
+  }
+  h1{font-size:clamp(22px,3.4vw,30px); line-height:1.15; margin:0; font-weight:800; letter-spacing:-.01em; text-wrap:balance;}
+  .sub{margin:9px 0 0; color:var(--muted); max-width:62ch; font-size:13.5px;}
+  .baseline-tag{
+    display:inline-flex; align-items:center; gap:6px; margin-top:13px;
+    font-size:11.5px; color:var(--ink-2); background:var(--accent-soft);
+    border:1px solid #D3E0EC; padding:4px 10px; border-radius:999px; font-weight:600;
+  }
+  .baseline-tag b{color:var(--accent); font-weight:700;}
+
+  /* ---------- Control bar ---------- */
+  .controls{
+    display:flex; flex-wrap:wrap; gap:18px 28px; align-items:flex-end;
+    margin:22px 0 6px; padding:16px 18px; background:var(--panel);
+    border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);
+  }
+  .ctrl-group{display:flex; flex-direction:column; gap:7px;}
+  .ctrl-label{font-size:11px; letter-spacing:.04em; color:var(--muted); font-weight:700; text-transform:uppercase;}
+  .seg{display:inline-flex; background:var(--panel-2); border:1px solid var(--line); border-radius:10px; padding:3px;}
+  .seg button{
+    appearance:none; border:0; background:transparent; cursor:pointer;
+    font-family:inherit; font-size:13px; font-weight:600; color:var(--ink-2);
+    padding:7px 15px; border-radius:7px; transition:background .15s,color .15s,box-shadow .15s;
+    white-space:nowrap;
+  }
+  .seg button[aria-pressed="true"]{background:var(--accent); color:#fff; box-shadow:0 1px 2px rgba(20,40,70,.25);}
+  .seg button:focus-visible{outline:2px solid var(--accent-2); outline-offset:2px;}
+
+  /* ---------- Layout ---------- */
+  .grid{display:grid; grid-template-columns:minmax(0,420px) minmax(0,1fr); gap:22px; align-items:start; margin-top:18px;}
+  @media (max-width:920px){ .grid{grid-template-columns:1fr;} }
+
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow);}
+  .card + .card{margin-top:18px;}
+  .card-hd{display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:15px 18px 0;}
+  .card-hd h2{font-size:14px; font-weight:800; margin:0; letter-spacing:-.005em;}
+  .card-hd .hint{font-size:11.5px; color:var(--faint);}
+  .card-bd{padding:14px 18px 18px;}
+
+  /* ---------- Inputs ---------- */
+  .panel-input{position:sticky; top:14px;}
+  @media (max-width:920px){ .panel-input{position:static;} }
+  .fieldset{border:0; margin:0; padding:0;}
+  .fieldset + .fieldset{margin-top:18px; padding-top:16px; border-top:1px dashed var(--line);}
+  .fieldset > legend{font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--accent-2); font-weight:800; padding:0; margin-bottom:10px;}
+  .field{margin-bottom:13px;}
+  .field:last-child{margin-bottom:0;}
+  .field > label{display:block; font-size:13px; font-weight:600; color:var(--ink); margin-bottom:5px;}
+  .input-row{display:flex; align-items:stretch; border:1px solid var(--line-strong); border-radius:var(--radius-sm); overflow:hidden; background:#fff; transition:border-color .15s, box-shadow .15s;}
+  .input-row:focus-within{border-color:var(--accent-2); box-shadow:0 0 0 3px rgba(53,108,146,.15);}
+  .input-row input{
+    flex:1; min-width:0; border:0; outline:0; background:transparent;
+    font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:15px; color:var(--ink);
+    padding:9px 11px; text-align:right; font-weight:600;
+  }
+  .input-row .unit{display:flex; align-items:center; padding:0 12px; background:var(--panel-2); border-left:1px solid var(--line); color:var(--muted); font-size:12.5px; font-weight:700; white-space:nowrap;}
+  .help{font-size:11.5px; color:var(--muted); margin:5px 1px 0; line-height:1.45;}
+  .help b{color:var(--ink-2); font-weight:700;}
+  .check{display:flex; align-items:flex-start; gap:9px; cursor:pointer; font-size:13px; color:var(--ink); font-weight:500;}
+  .check input{margin-top:2px; width:16px; height:16px; accent-color:var(--accent);}
+  .sub-seg{display:inline-flex; background:var(--panel-2); border:1px solid var(--line); border-radius:8px; padding:3px; margin-bottom:4px;}
+  .sub-seg button{appearance:none; border:0; background:transparent; cursor:pointer; font-family:inherit; font-size:12px; font-weight:600; color:var(--ink-2); padding:5px 11px; border-radius:6px;}
+  .sub-seg button[aria-pressed="true"]{background:#fff; color:var(--accent); box-shadow:0 1px 2px rgba(20,40,70,.12);}
+  .sub-seg button:focus-visible{outline:2px solid var(--accent-2); outline-offset:2px;}
+
+  .hidden{display:none !important;}
+
+  /* ---------- Hero result ---------- */
+  .hero{padding:20px 22px 22px;}
+  .hero .lab{font-size:12.5px; color:var(--muted); font-weight:700; letter-spacing:.02em; display:flex; align-items:center; gap:8px;}
+  .pill{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:800; padding:3px 9px; border-radius:999px; letter-spacing:.02em;}
+  .pill.pay{background:var(--pay-soft); color:var(--pay); border:1px solid var(--pay-line);}
+  .pill.refund{background:var(--refund-soft); color:var(--refund); border:1px solid var(--refund-line);}
+  .pill.flat{background:var(--panel-2); color:var(--ink-2); border:1px solid var(--line);}
+  .hero .figure{font-family:var(--mono); font-variant-numeric:tabular-nums; font-weight:800; font-size:clamp(30px,6.4vw,46px); line-height:1.05; letter-spacing:-.02em; margin:8px 0 4px;}
+  .hero.pay .figure{color:var(--pay);} .hero.refund .figure{color:var(--refund);} .hero.flat .figure{color:var(--ink);}
+  .hero .figure small{font-size:.42em; font-weight:700; color:var(--muted); margin-left:4px; letter-spacing:0;}
+  .hero .gloss{font-size:12.5px; color:var(--ink-2); margin-top:6px;}
+
+  /* ---------- Stat cards ---------- */
+  .stats{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1px; background:var(--line); border-radius:var(--radius-sm); overflow:hidden; border:1px solid var(--line);}
+  .stat{background:var(--panel); padding:13px 15px;}
+  .stat .k{font-size:11.5px; color:var(--muted); font-weight:600; display:flex; align-items:center; gap:6px; margin-bottom:5px;}
+  .stat .v{font-family:var(--mono); font-variant-numeric:tabular-nums; font-size:18px; font-weight:700; color:var(--ink); letter-spacing:-.01em;}
+  .stat .v.sm{font-size:15px;}
+  .badge{font-size:10px; font-weight:800; padding:2px 7px; border-radius:6px; letter-spacing:.02em; vertical-align:middle;}
+  .badge.auto{background:var(--accent-soft); color:var(--accent-2); border:1px solid #CFDEEA;}
+  .badge.manual{background:var(--panel-2); color:var(--muted); border:1px solid var(--line);}
+
+  /* ---------- Derivation steps ---------- */
+  .steps{list-style:none; margin:0; padding:0; counter-reset:step;}
+  .step{position:relative; padding:0 0 18px 40px;}
+  .step:before{counter-increment:step; content:counter(step); position:absolute; left:0; top:0; width:26px; height:26px; border-radius:50%; background:var(--accent); color:#fff; font-family:var(--mono); font-size:12.5px; font-weight:700; display:flex; align-items:center; justify-content:center; z-index:1;}
+  .step:after{content:""; position:absolute; left:13px; top:26px; bottom:0; width:2px; background:var(--line);}
+  .step:last-child{padding-bottom:0;}
+  .step:last-child:after{display:none;}
+  .step .st{font-size:13px; font-weight:700; color:var(--ink); margin-bottom:3px;}
+  .step .expr{font-family:var(--mono); font-size:12.5px; color:var(--ink-2); background:var(--panel-2); border:1px solid var(--line); border-radius:7px; padding:7px 10px; line-height:1.6; overflow-x:auto; white-space:nowrap;}
+  .step .expr .res{color:var(--accent); font-weight:700;}
+  .step .expr .res.pay{color:var(--pay);} .step .expr .res.refund{color:var(--refund);}
+  .step .note{font-size:11.5px; color:var(--muted); margin-top:5px;}
+
+  /* ---------- Sensitivity table ---------- */
+  .table-scroll{overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius-sm);}
+  table.sens{width:100%; border-collapse:collapse; font-size:13px; min-width:340px;}
+  table.sens th, table.sens td{padding:9px 14px; text-align:right; border-bottom:1px solid var(--line);}
+  table.sens th{background:var(--panel-2); font-size:11.5px; color:var(--muted); font-weight:700; letter-spacing:.02em; position:sticky; top:0;}
+  table.sens th:first-child, table.sens td:first-child{text-align:left;}
+  table.sens td{font-family:var(--mono); font-variant-numeric:tabular-nums;}
+  table.sens tr:last-child td{border-bottom:0;}
+  table.sens tr.cur td{background:var(--accent-soft); font-weight:700;}
+  table.sens tr.cur td:first-child{color:var(--accent);}
+  table.sens .tagcur{font-family:var(--sans); font-size:10px; font-weight:800; color:#fff; background:var(--accent-2); padding:1px 6px; border-radius:5px; margin-left:7px;}
+  .sens-note{font-size:11.5px; color:var(--muted); margin-top:9px;}
+
+  /* ---------- Assumptions ---------- */
+  dl.assume{margin:0; display:grid; grid-template-columns:auto 1fr; gap:0;}
+  dl.assume > div{display:contents;}
+  dl.assume dt{padding:8px 14px 8px 0; font-size:12.5px; color:var(--muted); border-bottom:1px solid var(--line); font-weight:600;}
+  dl.assume dd{margin:0; padding:8px 0; font-size:13px; color:var(--ink); border-bottom:1px solid var(--line); font-family:var(--mono); font-variant-numeric:tabular-nums; text-align:right; font-weight:600;}
+  dl.assume > div:last-child dt, dl.assume > div:last-child dd{border-bottom:0;}
+  .def-tag{font-family:var(--sans); font-size:10px; font-weight:700; color:var(--faint); background:var(--panel-2); border:1px solid var(--line); padding:1px 6px; border-radius:5px; margin-left:7px;}
+
+  /* ---------- Callouts ---------- */
+  .callout{display:flex; gap:9px; padding:11px 13px; border-radius:var(--radius-sm); font-size:12px; line-height:1.5;}
+  .callout + .callout{margin-top:8px;}
+  .callout.warn{background:var(--warn-soft); border:1px solid var(--warn-line); color:#5e4309;}
+  .callout.info{background:var(--accent-soft); border:1px solid #CFDEEA; color:var(--ink-2);}
+  .callout .ico{font-weight:800; flex:none;}
+  .warn-stack{margin-top:14px;}
+
+  /* recon */
+  #reconCard .bracket{font-size:11.5px; color:var(--muted); margin-top:10px; line-height:1.7;}
+
+  /* disclaimer */
+  .disclaimer{margin-top:22px; padding:16px 18px; border:1px dashed var(--line-strong); border-radius:var(--radius); background:var(--panel); color:var(--muted); font-size:12px; line-height:1.65;}
+  .disclaimer b{color:var(--ink-2);}
+  footer.foot{margin-top:18px; text-align:center; font-size:11px; color:var(--faint);}
+
+  /* mobile sticky summary */
+  .mobile-bar{display:none;}
+  @media (max-width:920px){
+    .mobile-bar{
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      position:sticky; bottom:0; z-index:20; margin:0 -20px -64px; padding:11px 20px calc(11px + env(safe-area-inset-bottom));
+      background:rgba(255,255,255,.94); backdrop-filter:saturate(140%) blur(8px);
+      border-top:1px solid var(--line-strong); box-shadow:0 -6px 18px -10px rgba(20,40,70,.25);
+    }
+    .mobile-bar .k{font-size:12px; color:var(--muted); font-weight:700;}
+    .mobile-bar .v{font-family:var(--mono); font-variant-numeric:tabular-nums; font-weight:800; font-size:18px;}
+    .mobile-bar .v.pay{color:var(--pay);} .mobile-bar .v.refund{color:var(--refund);}
+  }
+
+  @media (prefers-reduced-motion:reduce){ *{transition:none !important;} }
+</style>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <p class="eyebrow">정비사업 사업성 분석 · 분담금 추정</p>
+    <h1>재개발 · 재건축 분담금 계산기</h1>
+    <p class="sub">종전자산 감정가와 비례율로 내가 낼 <b>분담금(또는 돌려받을 환급금)</b>을 추정하고, 그 숫자가 어떤 가정에서 어떻게 나왔는지 단계별로 보여줍니다.</p>
+    <span class="baseline-tag">기준일 <b>2026-07-01</b> · 도시정비법 · 재초환법(2024 개정) · 지방세특례제한법 반영</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <!-- control bar -->
+  <div class="controls" role="group" aria-label="계산 옵션">
+    <div class="ctrl-group">
+      <span class="ctrl-label">사업 유형</span>
+      <div class="seg" id="seg-ptype">
+        <button type="button" data-v="redev" aria-pressed="true">재개발</button>
+        <button type="button" data-v="rebuild" aria-pressed="false">재건축</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">내 입장</span>
+      <div class="seg" id="seg-persp">
+        <button type="button" data-v="owner" aria-pressed="true">원조합원 (보유)</button>
+        <button type="button" data-v="buyer" aria-pressed="false">입주권 매수자</button>
+      </div>
+    </div>
+    <div class="ctrl-group">
+      <span class="ctrl-label">입력 모드</span>
+      <div class="seg" id="seg-mode">
+        <button type="button" data-v="simple" aria-pressed="true">간편</button>
+        <button type="button" data-v="detail" aria-pressed="false">상세</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- ===================== INPUT PANEL ===================== -->
+    <form class="card panel-input" id="form" autocomplete="off" onsubmit="return false">
+      <div class="card-bd">
+
+        <fieldset class="fieldset">
+          <legend>내 물건 (필수)</legend>
+          <div class="field">
+            <label for="priorAsset">내 종전자산 감정평가액</label>
+            <div class="input-row"><input id="priorAsset" type="number" inputmode="decimal" step="0.1" value="3.0"><span class="unit">억원</span></div>
+            <p class="help"><b>시세가 아니라 조합 감정평가액</b>입니다. 감정가는 시세보다 낮은 경우가 많아 분담금이 예상보다 커질 수 있어요.</p>
+          </div>
+          <div class="field">
+            <label for="memberPrice">조합원 분양가 (신청 평형)</label>
+            <div class="input-row"><input id="memberPrice" type="number" inputmode="decimal" step="0.1" value="6.0"><span class="unit">억원</span></div>
+            <p class="help"><b>일반분양가와 다릅니다.</b> 조합원가는 보통 10~20% 더 낮게 책정돼요.</p>
+          </div>
+          <div class="field">
+            <label for="area">전용면적</label>
+            <div class="input-row"><input id="area" type="number" inputmode="decimal" step="1" value="84"><span class="unit">㎡</span></div>
+            <p class="help">취득세·농특세 판정용(85㎡ 기준).</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend>비례율</legend>
+          <div class="field detail-only hidden">
+            <div class="sub-seg" id="seg-ratemode" role="group" aria-label="비례율 산정 방식">
+              <button type="button" data-v="manual" aria-pressed="true">직접 입력</button>
+              <button type="button" data-v="auto" aria-pressed="false">사업 수치로 자동 산출</button>
+            </div>
+          </div>
+          <div class="field" id="f-rate-manual">
+            <label for="propRate">비례율</label>
+            <div class="input-row"><input id="propRate" type="number" inputmode="decimal" step="1" value="100"><span class="unit">%</span></div>
+            <p class="help">모르면 <b>100%</b>로 두세요. 관리처분계획(조합 공고문)에서 확인. 추정 비례율은 착공·금리 영향으로 <b>인가 단계에서 하락</b>하는 경우가 많습니다.</p>
+          </div>
+          <div class="rate-auto-only hidden">
+            <div class="field">
+              <label for="totalRevenue">종후자산 총평가액 <span style="color:var(--faint);font-weight:500">(= 총분양수입)</span></label>
+              <div class="input-row"><input id="totalRevenue" type="number" inputmode="decimal" step="100" value="12000"><span class="unit">억원</span></div>
+              <p class="help">조합 전체 분양수입(조합원분양+일반분양+상가). 조합원분도 <b>감정가가 아닌 분양가</b>로 산입.</p>
+            </div>
+            <div class="field">
+              <label for="totalCost">총사업비</label>
+              <div class="input-row"><input id="totalCost" type="number" inputmode="decimal" step="100" value="9000"><span class="unit">억원</span></div>
+              <p class="help">공사비 + 보상비 + 금융비용 + 용역비 + 조합운영비 + 예비비 합계.</p>
+            </div>
+            <div class="field">
+              <label for="totalPrior">조합 전체 종전자산 총평가액</label>
+              <div class="input-row"><input id="totalPrior" type="number" inputmode="decimal" step="100" value="3000"><span class="unit">억원</span></div>
+              <p class="help">비례율 자동 산출의 분모. 0이면 자동 산출 불가 → 직접 입력값으로 대체됩니다.</p>
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset detail-only hidden">
+          <legend>투자·비용 (상세)</legend>
+          <div class="field buyer-only hidden">
+            <label for="premium">프리미엄 (P)</label>
+            <div class="input-row"><input id="premium" type="number" inputmode="decimal" step="0.1" value="0"><span class="unit">억원</span></div>
+            <p class="help">입주권을 매수했다면 지불한 웃돈. <b>매매가 = 권리가액 + P</b>. 원조합원은 0.</p>
+          </div>
+          <div class="field">
+            <label for="regCost">등기비 · 법무사 · 국민주택채권 등</label>
+            <div class="input-row"><input id="regCost" type="number" inputmode="decimal" step="50" value="300"><span class="unit">만원</span></div>
+            <p class="help">집단등기 기준 개략값.</p>
+          </div>
+          <div class="field">
+            <label class="check"><input id="acqExempt" type="checkbox"><span>원조합원 취득세 감면 적용 <span style="color:var(--muted);font-weight:400">(60㎡↓ 75% / 85㎡↓ 50%)</span></span></label>
+            <p class="help">정비구역 지정 전부터 보유한 1세대 1주택 등 요건·<b>일몰 규정</b> 확인 필요. 취득(이전고시) 시점 현행 지특법으로 재확인하세요.</p>
+          </div>
+          <div class="field">
+            <label for="loan">대출금 (이주비 · 중도금 등)</label>
+            <div class="input-row"><input id="loan" type="number" inputmode="decimal" step="0.5" value="0"><span class="unit">억원</span></div>
+            <p class="help">실투자금 = 총투자금 − 대출금. <b>이주비는 받는 돈이 아니라 입주 시 분담금과 함께 갚는 대출</b>이라 여기서만 다룹니다.</p>
+          </div>
+          <div class="field">
+            <label for="salePrice">완공 후 예상 매도가 <span style="color:var(--faint);font-weight:500">(선택)</span></label>
+            <div class="input-row"><input id="salePrice" type="number" inputmode="decimal" step="0.5" value="0"><span class="unit">억원</span></div>
+            <p class="help">인근 신축 시세 참고. 입력 시 예상 수익·수익률을 계산합니다. (0이면 수익 분석 생략)</p>
+          </div>
+          <div class="field">
+            <label for="holdYears">보유 기간</label>
+            <div class="input-row"><input id="holdYears" type="number" inputmode="numeric" step="1" value="5"><span class="unit">년</span></div>
+            <p class="help">연평균 수익률(CAGR) 계산용.</p>
+          </div>
+        </fieldset>
+
+        <fieldset class="fieldset detail-only rebuild-only hidden">
+          <legend>재건축 초과이익환수 (선택)</legend>
+          <div class="field">
+            <label for="reconGain">조합원 1인당 평균이익</label>
+            <div class="input-row"><input id="reconGain" type="number" inputmode="decimal" step="0.1" value="0"><span class="unit">억원</span></div>
+            <p class="help">재건축만 해당. <b>준공 후 부과되는 추정치</b>이며 제도 완화·폐지 논의가 진행 중입니다. 0이면 미적용.</p>
+          </div>
+          <div class="field">
+            <label for="longHold">1세대 1주택 보유연수 (감면)</label>
+            <div class="input-row"><input id="longHold" type="number" inputmode="numeric" step="1" value="0"><span class="unit">년</span></div>
+            <p class="help">종료시점 1세대 1주택일 때만. 6년↑ 10% ~ 20년↑ 70% 감면.</p>
+          </div>
+        </fieldset>
+
+      </div>
+    </form>
+
+    <!-- ===================== RESULTS ===================== -->
+    <div>
+      <!-- hero -->
+      <div class="card"><div class="hero" id="hero">
+        <span class="lab" id="heroLab">예상 분담금</span>
+        <div class="figure" id="heroFig">—</div>
+        <div class="gloss" id="heroGloss"></div>
+      </div></div>
+
+      <!-- stat cards -->
+      <div class="card"><div class="card-bd"><div class="stats" id="stats"></div></div></div>
+
+      <!-- derivation -->
+      <div class="card">
+        <div class="card-hd"><h2>단계별 도출 과정</h2><span class="hint">각 숫자가 어떤 식·가정에서 나왔는지</span></div>
+        <div class="card-bd"><ol class="steps" id="steps"></ol></div>
+      </div>
+
+      <!-- sensitivity -->
+      <div class="card">
+        <div class="card-hd"><h2>비례율 민감도</h2><span class="hint">비례율 가정이 바뀌면 분담금이 이만큼 달라집니다</span></div>
+        <div class="card-bd">
+          <div class="table-scroll"><table class="sens"><thead><tr><th>비례율 가정</th><th>권리가액</th><th>분담금 / 환급금</th></tr></thead><tbody id="sensBody"></tbody></table></div>
+          <p class="sens-note" id="sensNote"></p>
+        </div>
+      </div>
+
+      <!-- recon -->
+      <div class="card rebuild-only detail-only hidden" id="reconCard">
+        <div class="card-hd"><h2>재건축 초과이익환수금</h2><span class="hint">누진 부과 · 장기보유 감면</span></div>
+        <div class="card-bd" id="reconBody"></div>
+      </div>
+
+      <!-- assumptions -->
+      <div class="card">
+        <div class="card-hd"><h2>적용된 가정 요약</h2><span class="hint">이 결과의 전제</span></div>
+        <div class="card-bd">
+          <dl class="assume" id="assume"></dl>
+          <div class="warn-stack" id="warnStack"></div>
+        </div>
+      </div>
+
+      <div class="disclaimer">
+        <b>참고용 추정 도구입니다.</b> 비례율·분양가·사업비는 관리처분계획 인가 시점에 확정되며 실제와 달라질 수 있습니다. 결과는 법적 효력이 없으며, 실제 거래·투자 결정 전 반드시 조합 공고문(관리처분계획)과 세무·법률 전문가의 자문을 받으세요. 수익률은 세전 기준이며 양도소득세 등은 별도입니다.
+      </div>
+      <footer class="foot">분담금 = 조합원분양가 − 권리가액 · 권리가액 = 종전자산 감정가 × 비례율</footer>
+    </div>
+  </div>
+
+  <!-- mobile sticky -->
+  <div class="mobile-bar" id="mbar" aria-hidden="true">
+    <span class="k" id="mbarK">예상 분담금</span>
+    <span class="v" id="mbarV">—</span>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var EOK = 1e8, MAN = 1e4;
+  var state = { ptype:"redev", persp:"owner", mode:"simple", ratemode:"manual" };
+
+  // defaults to detect "기본값"
+  var DEF = { priorAsset:"3.0", memberPrice:"6.0", area:"84", propRate:"100", regCost:"300" };
+
+  function $(id){ return document.getElementById(id); }
+  function num(id){ var el=$(id); if(!el) return 0; var v=parseFloat(el.value); return isNaN(v)?0:v; }
+
+  // format won -> "X억 Y,YYY만원" (round to 만원)
+  function fmt(raw){
+    var neg = raw < 0;
+    var won = Math.round(Math.abs(raw)/MAN)*MAN;
+    var eok = Math.floor(won/EOK);
+    var man = Math.round((won%EOK)/MAN);
+    var s;
+    if(eok>0 && man>0) s = eok.toLocaleString()+"억 "+man.toLocaleString()+"만원";
+    else if(eok>0) s = eok.toLocaleString()+"억원";
+    else if(man>0) s = man.toLocaleString()+"만원";
+    else s = "0원";
+    return (neg?"−":"")+s;
+  }
+  // compact 억 for inline expressions
+  function eokStr(raw){
+    var neg = raw<0; var v = Math.abs(raw)/EOK;
+    var s = (Math.round(v*100)/100).toLocaleString(undefined,{maximumFractionDigits:2});
+    return (neg?"−":"")+s+"억";
+  }
+  function pct(r){ return (Math.round(r*1000)/10).toLocaleString(undefined,{maximumFractionDigits:1})+"%"; }
+  function round1(x){ return Math.round(x*10)/10; }
+  function round2(x){ return Math.round(x*100)/100; }
+
+  function reconBurden(g){ // g in won, progressive
+    var b8=0.8*EOK, b13=1.3*EOK, b18=1.8*EOK, b23=2.3*EOK, b28=2.8*EOK;
+    if(g<=b8) return 0;
+    if(g<=b13) return (g-b8)*0.10;
+    if(g<=b18) return 5e6 + (g-b13)*0.20;
+    if(g<=b23) return 1.5e7 + (g-b18)*0.30;
+    if(g<=b28) return 3e7 + (g-b23)*0.40;
+    return 5e7 + (g-b28)*0.50;
+  }
+  function longHoldDisc(y){
+    if(y>=20) return 0.70; if(y>=15) return 0.60; if(y>=10) return 0.50;
+    if(y>=9) return 0.40; if(y>=8) return 0.30; if(y>=7) return 0.20; if(y>=6) return 0.10;
+    return 0;
+  }
+
+  function compute(){
+    var detail = state.mode==="detail";
+    var buyer = state.persp==="buyer";
+    var rebuild = state.ptype==="rebuild";
+    var warnings = [];
+
+    var priorAsset = num("priorAsset")*EOK;
+    var memberPrice = num("memberPrice")*EOK;
+    var area = num("area");
+
+    // --- proportion rate ---
+    var r, rateSource, autoExpr=null;
+    var useAuto = detail && state.ratemode==="auto";
+    if(useAuto){
+      var tr=num("totalRevenue")*EOK, tc=num("totalCost")*EOK, tp=num("totalPrior")*EOK;
+      if(tp>0){
+        r = (tr-tc)/tp; rateSource="auto";
+        autoExpr = { tr:tr, tc:tc, tp:tp };
+      } else {
+        r = num("propRate")/100; rateSource="manual";
+        warnings.push("종전자산 총평가액이 0 이하라 자동 산출이 불가해 직접 입력한 비례율을 사용했습니다.");
+      }
+    } else {
+      r = num("propRate")/100; rateSource="manual";
+    }
+    if(r<0) warnings.push("비례율이 음수입니다(총사업비 > 총수입, 적자 사업 가정). 권리가액이 음수가 되어 결과가 비현실적일 수 있습니다.");
+
+    // --- core settlement ---
+    var rightsValue = priorAsset * r;
+    var contribution = memberPrice - rightsValue; // + 납부 / − 환급
+
+    // --- detail-only costs ---
+    var premium = (detail && buyer) ? num("premium")*EOK : 0;
+    var regCost = detail ? num("regCost")*MAN : 0;
+    var acqExempt = detail && $("acqExempt").checked;
+    var loan = detail ? num("loan")*EOK : 0;
+    var salePrice = detail ? num("salePrice")*EOK : 0;
+    var holdYears = detail ? num("holdYears") : 0;
+
+    var acqRate = area<=85 ? 0.0296 : 0.0316;
+    var exemptRate = 0;
+    if(acqExempt){ exemptRate = area<=60 ? 0.75 : (area<=85 ? 0.50 : 0); }
+    var taxableContribution = Math.max(contribution,0);
+    var acqTax = taxableContribution * acqRate * (1-exemptRate);
+    var acqCosts = acqTax + regCost;
+
+    // total investment by perspective (verified fix for buyer × r≠1)
+    var purchaseCost = buyer ? (rightsValue + premium) : priorAsset;
+    var marketPrice = rightsValue + premium; // 매매가 (buyer)
+    var totalInvestment = purchaseCost + Math.max(contribution,0) + acqCosts;
+    var realInvestment = totalInvestment - loan;
+
+    // profitability
+    var hasProfit = detail && salePrice>0;
+    var profit = hasProfit ? (salePrice - totalInvestment) : null;
+    var roi = (hasProfit && realInvestment>0) ? (profit/realInvestment) : null;
+    var cagr = (hasProfit && totalInvestment>0 && holdYears>=1) ? (Math.pow(salePrice/totalInvestment, 1/holdYears)-1) : null;
+    if(hasProfit && realInvestment<=0) warnings.push("대출금이 총투자금 이상이라 실투자금(자기자본)이 0 이하입니다. ROI는 산출하지 않았습니다.");
+
+    // recon
+    var reconResult=null;
+    if(detail && rebuild){
+      var g = num("reconGain")*EOK;
+      if(g>0){
+        var ly = num("longHold");
+        var disc = longHoldDisc(ly);
+        var base = reconBurden(g);
+        reconResult = { g:g, base:base, disc:disc, ly:ly, final:base*(1-disc) };
+      }
+    }
+
+    return {
+      detail:detail, buyer:buyer, rebuild:rebuild, warnings:warnings,
+      priorAsset:priorAsset, memberPrice:memberPrice, area:area,
+      r:r, rateSource:rateSource, autoExpr:autoExpr,
+      rightsValue:rightsValue, contribution:contribution,
+      premium:premium, marketPrice:marketPrice, regCost:regCost,
+      acqRate:acqRate, exemptRate:exemptRate, acqTax:acqTax, acqCosts:acqCosts,
+      purchaseCost:purchaseCost, totalInvestment:totalInvestment, loan:loan, realInvestment:realInvestment,
+      hasProfit:hasProfit, salePrice:salePrice, profit:profit, roi:roi, cagr:cagr, holdYears:holdYears,
+      recon:reconResult
+    };
+  }
+
+  // ---------- render ----------
+  function render(){
+    var c = compute();
+    var pay = c.contribution > 1e4, refund = c.contribution < -1e4;
+    var heroCls = pay?"pay":(refund?"refund":"flat");
+
+    // hero
+    var hero=$("hero");
+    hero.className = "hero "+heroCls;
+    $("heroLab").innerHTML = (refund?"예상 환급금":"예상 분담금") +
+      ' <span class="pill '+(pay?"pay":(refund?"refund":"flat"))+'">'+(pay?"추가 납부":(refund?"돌려받음":"분담 없음"))+'</span>';
+    $("heroFig").innerHTML = fmt(Math.abs(c.contribution));
+    var glossParts=[];
+    glossParts.push("조합원분양가 "+eokStr(c.memberPrice)+" − 권리가액 "+eokStr(c.rightsValue));
+    if(refund) glossParts.push("권리가액이 분양가보다 커서 차액을 청산금으로 돌려받습니다.");
+    $("heroGloss").textContent = glossParts.join(" · ");
+
+    // mobile bar
+    $("mbarK").textContent = refund?"예상 환급금":"예상 분담금";
+    var mv=$("mbarV"); mv.textContent=(refund?"":"")+fmt(Math.abs(c.contribution)); mv.className="v "+heroCls;
+
+    // stats
+    var stats=[];
+    var rateBadge = c.rateSource==="auto" ? '<span class="badge auto">자동 산출</span>' : '<span class="badge manual">직접 입력</span>';
+    stats.push(statHtml("적용 비례율 "+rateBadge, pct(c.r), false));
+    stats.push(statHtml("권리가액", fmt(c.rightsValue), false));
+    if(c.detail){
+      if(c.buyer) stats.push(statHtml("매매가 (권리가액+P)", fmt(c.marketPrice), true));
+      stats.push(statHtml("분담금분 취득세", fmt(c.acqTax), true));
+      stats.push(statHtml("총투자금", fmt(c.totalInvestment), false));
+      stats.push(statHtml("실투자금 (자기자본)", fmt(c.realInvestment), true));
+      if(c.hasProfit){
+        stats.push(statHtml("예상 수익 (세전)", (c.profit<0?"−":"")+fmt(Math.abs(c.profit)), true));
+        stats.push(statHtml("수익률 (ROI, 세전)", c.roi===null?"—":(round1(c.roi*100)).toLocaleString()+"%", true));
+        if(c.cagr!==null) stats.push(statHtml("연평균 수익률", (round2(c.cagr*100)).toLocaleString()+"%", true));
+      }
+    }
+    $("stats").innerHTML = stats.join("");
+
+    // steps
+    renderSteps(c);
+
+    // sensitivity
+    renderSens(c);
+
+    // recon
+    var rc=$("reconCard");
+    if(c.detail && c.rebuild && c.recon){
+      rc.classList.remove("hidden");
+      var rr=c.recon;
+      $("reconBody").innerHTML =
+        '<div class="stats"><div class="stat"><div class="k">기본 부담금</div><div class="v sm">'+fmt(rr.base)+'</div></div>'+
+        '<div class="stat"><div class="k">장기보유 감면</div><div class="v sm">'+(rr.disc>0?("−"+Math.round(rr.disc*100)+"% ("+rr.ly+"년)"):"없음")+'</div></div>'+
+        '<div class="stat"><div class="k">최종 재건축부담금</div><div class="v sm" style="color:var(--pay)">'+fmt(rr.final)+'</div></div></div>'+
+        '<p class="bracket">누진 구간: 1인당 평균이익 8,000만원 이하 면제 · 0.8~1.3억 10% · 1.3~1.8억 20% · 1.8~2.3억 30% · 2.3~2.8억 40% · 2.8억↑ 50%</p>'+
+        '<div class="callout warn" style="margin-top:10px"><span class="ico">!</span><span>준공 후 부과되는 추정치이며, 제도 완화·폐지 논의가 진행 중입니다. 부과 시점 현행 법령으로 재확인하세요.</span></div>';
+    } else { rc.classList.add("hidden"); }
+
+    // assumptions
+    renderAssume(c);
+
+    // warnings
+    var ws = c.warnings.map(function(w){ return '<div class="callout warn"><span class="ico">!</span><span>'+w+'</span></div>'; });
+    ws.push('<div class="callout info"><span class="ico">i</span><span>비례율이 10%p 오르면 권리가액이 '+fmt(c.priorAsset*0.10)+' 늘어 분담금이 같은 금액만큼 줄어듭니다.</span></div>');
+    $("warnStack").innerHTML = ws.join("");
+  }
+
+  function statHtml(k, v, small){
+    return '<div class="stat"><div class="k">'+k+'</div><div class="v'+(small?" sm":"")+'">'+v+'</div></div>';
+  }
+
+  function stepHtml(title, expr, note){
+    return '<li class="step"><div class="st">'+title+'</div><div class="expr">'+expr+'</div>'+(note?'<div class="note">'+note+'</div>':'')+'</li>';
+  }
+
+  function renderSteps(c){
+    var out=[];
+    // 1. rate
+    if(c.rateSource==="auto"){
+      var a=c.autoExpr;
+      out.push(stepHtml("비례율 (사업 수치로 자동 산출)",
+        "(종후자산 "+eokStr(a.tr)+" − 총사업비 "+eokStr(a.tc)+") ÷ 종전자산총액 "+eokStr(a.tp)+" = <span class='res'>"+pct(c.r)+"</span>",
+        "총수입에서 총사업비를 뺀 개발이익을 종전자산 총액으로 나눈 비율입니다."));
+    } else {
+      out.push(stepHtml("비례율 (직접 입력)",
+        "입력값 = <span class='res'>"+pct(c.r)+"</span>",
+        "관리처분계획 공고문 기준. 모를 경우 100% 가정."));
+    }
+    // 2. rights
+    out.push(stepHtml("권리가액",
+      "종전자산 감정가 "+eokStr(c.priorAsset)+" × 비례율 "+pct(c.r)+" = <span class='res'>"+fmt(c.rightsValue)+"</span>",
+      "내 자산을 사업 안에서 인정받는 금액입니다."));
+    // 3. contribution
+    var sign = c.contribution>=0;
+    out.push(stepHtml("분담금 / 환급금",
+      "조합원분양가 "+eokStr(c.memberPrice)+" − 권리가액 "+eokStr(c.rightsValue)+" = <span class='res "+(sign?"pay":"refund")+"'>"+(sign?"+":"−")+fmt(Math.abs(c.contribution))+"</span>",
+      sign?"양수 → 추가로 납부하는 분담금.":"음수 → 청산금으로 돌려받는 환급금."));
+
+    if(c.detail){
+      // 4. acq tax
+      var taxBase = Math.max(c.contribution,0);
+      out.push(stepHtml("분담금분 취득세",
+        "분담금 "+eokStr(taxBase)+" × "+(c.area<=85?"2.96%":"3.16%")+(c.exemptRate>0?" × (1 − 감면 "+Math.round(c.exemptRate*100)+"%)":"")+" = <span class='res'>"+fmt(c.acqTax)+"</span>",
+        (c.area<=85?"85㎡ 이하: 취득세 2.8% + 지방교육세 0.16%":"85㎡ 초과: + 농특세 0.2%")+(c.contribution<=0?" · 환급이면 추가취득 없음 → 0원":"")));
+      // 5. total investment
+      var costLabel = c.buyer ? ("매입원가(권리가액 "+eokStr(c.rightsValue)+" + P "+eokStr(c.premium)+" = "+eokStr(c.marketPrice)+")") : ("종전자산 보유분 "+eokStr(c.priorAsset));
+      out.push(stepHtml("총투자금",
+        costLabel+" + 분담금 "+eokStr(Math.max(c.contribution,0))+" + 부대비용 "+fmt(c.acqCosts)+" = <span class='res'>"+fmt(c.totalInvestment)+"</span>",
+        c.buyer?"입주권 매수자는 매매가(권리가액+P)에 분담금·부대비용을 더한 금액이 총투자금입니다.":"원조합원은 보유 자산가치에 분담금·부대비용을 더합니다."));
+      // 6. real investment
+      out.push(stepHtml("실투자금 (자기자본)",
+        "총투자금 "+eokStr(c.totalInvestment)+" − 대출 "+eokStr(c.loan)+" = <span class='res'>"+fmt(c.realInvestment)+"</span>",
+        "이주비·중도금 대출 등 빌린 돈을 뺀 실제 내 돈."));
+      // 7. profit
+      if(c.hasProfit){
+        var ps = c.profit>=0;
+        out.push(stepHtml("예상 수익 (세전)",
+          "예상 매도가 "+eokStr(c.salePrice)+" − 총투자금 "+eokStr(c.totalInvestment)+" = <span class='res "+(ps?"refund":"pay")+"'>"+(ps?"+":"−")+fmt(Math.abs(c.profit))+"</span>",
+          "양도세 등 세금 차감 전 기준입니다."));
+        if(c.roi!==null){
+          out.push(stepHtml("수익률 (ROI · CAGR, 세전)",
+            "ROI = 수익 "+eokStr(c.profit)+" ÷ 실투자금 "+eokStr(c.realInvestment)+" = <span class='res'>"+round1(c.roi*100).toLocaleString()+"%</span>"+
+            (c.cagr!==null?(" · 연평균 <span class='res'>"+round2(c.cagr*100).toLocaleString()+"%</span> ("+c.holdYears+"년)"):""),
+            "자기자본(실투자금) 대비 수익률."));
+        }
+      }
+    }
+    $("steps").innerHTML = out.join("");
+  }
+
+  function renderSens(c){
+    var basePct = Math.round(c.r*100);
+    var offsets=[-10,-5,0,5,10];
+    var rows = offsets.map(function(o){ return basePct+o; }).filter(function(p,i,arr){ return arr.indexOf(p)===i; });
+    var html="";
+    rows.forEach(function(p){
+      var rr=p/100, rights=c.priorAsset*rr, contrib=c.memberPrice-rights;
+      var isCur = p===basePct;
+      var sign=contrib>=0;
+      html += '<tr'+(isCur?' class="cur"':'')+'><td>'+p+"%"+(isCur?'<span class="tagcur">현재</span>':'')+"</td>"+
+              "<td>"+fmt(rights)+"</td>"+
+              '<td style="color:'+(sign?"var(--pay)":"var(--refund)")+'">'+(sign?"+":"−")+fmt(Math.abs(contrib))+(sign?" 납부":" 환급")+"</td></tr>";
+    });
+    $("sensBody").innerHTML=html;
+    $("sensNote").innerHTML = "비례율 10%p 변동 → 권리가액 "+fmt(c.priorAsset*0.10)+" · 분담금 같은 금액만큼 반대로 움직임 (종전자산 "+eokStr(c.priorAsset)+" 고정 기준).";
+  }
+
+  function renderAssume(c){
+    var rows=[];
+    function row(k,v,isDef){ rows.push("<div><dt>"+k+"</dt><dd>"+v+(isDef?' <span class="def-tag">기본값</span>':"")+"</dd></div>"); }
+    row("사업 유형", c.rebuild?"재건축":"재개발", false);
+    row("내 입장", c.buyer?"입주권 매수자":"원조합원(보유)", false);
+    row("입력 모드", c.detail?"상세":"간편", false);
+    row("종전자산 감정가", fmt(c.priorAsset), $("priorAsset").value===DEF.priorAsset);
+    row("조합원 분양가", fmt(c.memberPrice), $("memberPrice").value===DEF.memberPrice);
+    row("전용면적", c.area.toLocaleString()+" ㎡", String($("area").value)===DEF.area);
+    row("적용 비례율", pct(c.r)+(c.rateSource==="auto"?" (자동 산출)":" (직접 입력)"), c.rateSource==="manual" && $("propRate").value===DEF.propRate);
+    if(c.detail){
+      if(c.buyer){ row("프리미엄(P)", fmt(c.premium), false); row("매매가(권리가액+P)", fmt(c.marketPrice), false); }
+      row("등기·부대비용", fmt(c.regCost), $("regCost").value===DEF.regCost);
+      row("취득세 감면", c.exemptRate>0?(Math.round(c.exemptRate*100)+"% 적용"):"미적용", false);
+      row("대출금", fmt(c.loan), false);
+      if(c.hasProfit){ row("예상 매도가", fmt(c.salePrice), false); row("보유 기간", c.holdYears+" 년", false); }
+    }
+    $("assume").innerHTML = rows.join("");
+  }
+
+  // ---------- visibility ----------
+  function applyVisibility(){
+    var detail = state.mode==="detail";
+    document.querySelectorAll(".detail-only").forEach(function(el){ el.classList.toggle("hidden", !detail); });
+    document.querySelectorAll(".buyer-only").forEach(function(el){ el.classList.toggle("hidden", state.persp!=="buyer"); });
+    document.querySelectorAll(".rebuild-only").forEach(function(el){ el.classList.toggle("hidden", state.ptype!=="rebuild"); });
+    // rate auto block only in detail+auto; manual field hidden in detail+auto
+    var auto = detail && state.ratemode==="auto";
+    document.querySelectorAll(".rate-auto-only").forEach(function(el){ el.classList.toggle("hidden", !auto); });
+    $("f-rate-manual").classList.toggle("hidden", auto);
+  }
+
+  function bindSeg(segId, key, after){
+    var seg=$(segId);
+    seg.addEventListener("click", function(e){
+      var btn=e.target.closest("button"); if(!btn) return;
+      state[key]=btn.getAttribute("data-v");
+      Array.prototype.forEach.call(seg.querySelectorAll("button"), function(b){
+        b.setAttribute("aria-pressed", b===btn ? "true":"false");
+      });
+      if(after) after();
+      applyVisibility(); render();
+    });
+  }
+
+  bindSeg("seg-ptype","ptype");
+  bindSeg("seg-persp","persp");
+  bindSeg("seg-mode","mode", function(){ if(state.mode!=="detail") state.ratemode="manual"; syncRateModeSeg(); });
+  bindSeg("seg-ratemode","ratemode");
+
+  function syncRateModeSeg(){
+    var seg=$("seg-ratemode");
+    Array.prototype.forEach.call(seg.querySelectorAll("button"), function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-v")===state.ratemode ? "true":"false");
+    });
+  }
+
+  $("form").addEventListener("input", render);
+  $("form").addEventListener("change", render);
+
+  applyVisibility();
+  render();
+})();
+</script>

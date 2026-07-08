@@ -1,0 +1,15 @@
+{
+  "name": "cal-property",
+  "version": "1.0.0",
+  "private": true,
+  "description": "재개발·재건축 분담금 계산기 + 공공데이터(국토부 실거래가/공시가격) 연동 백엔드",
+  "type": "commonjs",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
