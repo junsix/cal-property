@@ -321,6 +321,7 @@
       <span class="preset-sub" id="siteSub"></span>
     </div>
     <div class="preset-actions">
+      <button type="button" class="btn-fill warn" id="scenJangwi10" title="공사비 756만원/평(총 도급 7,872억 ÷ 연면적 104,067평) · 일반분양가 5,034만원/평(마크원 평균)을 '일반분양 세대에만' 적용합니다. 조합원분양수입·종전자산은 월계동신 기준으로 동결 — 시장 일반분양가가 올라도 조합원분양가는 자동 연동되지 않기 때문입니다.">장위10 마크원 단가로</button>
       <button type="button" class="btn-fill" id="resetSite">기본값으로 초기화</button>
       <button type="button" class="btn-fill" id="toggleSiteNote">근거 · 출처</button>
     </div>
@@ -1009,7 +1010,7 @@
   }
   function buildPlanTable(){
     var wrap=document.getElementById("planTableWrap"); if(!wrap) return;
-    var h='<div class="plan-grid plan-head"><span>평형</span><span>공급평≈</span><span>분양세대</span><span>일반분양</span><span>평당(만)</span></div>';
+    var h='<div class="plan-grid plan-head"><span>평형</span><span>공급평≈</span><span>분양세대</span><span>일반분양</span><span>일반평당(만)</span></div>';
     PLAN_ROWS.forEach(function(r,i){
       h+='<div class="plan-grid"><span class="pl-label">'+r.label+'</span>'
         +'<input id="pl_area_'+i+'" type="number" value="'+r.area+'" readonly tabindex="-1" aria-label="'+r.label+' 공급평(고정)">'
@@ -1518,9 +1519,14 @@
       var tot=Math.max(0,num("pl_total_"+i));
       var g=Math.min(Math.max(0,num("pl_gen_"+i)), tot);
       var own=tot-g;
-      var genP=Math.max(0,num("pl_price_"+i))*MAN;   // 일반 평당가
+      var genP=Math.max(0,num("pl_price_"+i))*MAN;   // 일반 평당가(live) — 일반분양수입에만 반영
+      // 조합원 평당가는 관리처분 baseline(=config 평당가)×(1−할인)에 고정한다.
+      // 시장 일반분양가가 올라도 조합원분양가는 자동 연동되지 않으므로, live 일반가를 바꿔도
+      // 조합원분양수입은 불변 — 옆의 «일반분양가 민감도» 카드(조합원 고정 전제)와 일치.
+      var ownBase=(PLAN_ROWS[i] && PLAN_ROWS[i].price!=null) ? PLAN_ROWS[i].price : num("pl_price_"+i);
+      var ownP=Math.max(0,ownBase)*(1-disc)*MAN;
       gen += g*area*genP;
-      mem += own*area*genP*(1-disc);                 // 조합원 평당가 = 일반가 × (1−할인)
+      mem += own*area*ownP;
     }
     return { gen:gen, mem:mem };
   }
@@ -1710,6 +1716,23 @@
     PLAN_ROWS = (s.plan&&s.plan.length) ? s.plan.map(function(r){ return {label:r.label,area:r.area,total:r.total,gen:r.gen,price:r.price}; }) : PLAN_ROWS;
     buildPlanTable();
     applySite(s);
+  });
+
+  // 시나리오: '장위 푸르지오 마크원'(장위10구역, 대우건설) 단가로 월계동신 사업성 재계산
+  //   · 평당 공사비 756만원(연면적) = 총 도급 7,872억(2018년 3,698억 → 2026.01 변경계약) ÷ 연면적 344,021.9㎡(≈104,067평)
+  //   · 일반분양가 5,034만원/평 = 마크원 평균 분양가(84㎡ 16.5~17억, 강북 역대 최고)
+  //   세대수·종전자산 등 나머지는 월계동신 값을 유지 → "월계가 장위10 단가라면?" 가정.
+  //   비례율이 단가에서 자동 산출되도록 상세·자동·평형별 계획 모드로 전환.
+  //   ※ 5,034는 '일반분양 세대'에만 반영된다. 조합원분양수입은 planRevenues가 관리처분 baseline에 고정하므로
+  //     (조합원가 = config 평당가 × (1−할인)), 일반분양가만 올려도 조합원분양수입은 불변이다.
+  var JANGWI10 = { unitCost:756, saleUnit:5034 };
+  var sj=$("scenJangwi10"); if(sj) sj.addEventListener("click", function(){
+    state.mode="detail"; state.ratemode="auto"; state.costmode="plan"; state.gsmode="plan";
+    setSeg("seg-mode","detail"); setSeg("seg-ratemode","auto");
+    setSeg("seg-costmode","plan"); setSeg("seg-gsmode","plan"); syncRateModeSeg();
+    pset("planUnitCost", JANGWI10.unitCost);
+    for(var i=0;i<PLAN_ROWS.length;i++) pset("pl_price_"+i, JANGWI10.saleUnit);
+    applyVisibility(); render();
   });
 
   // 기본값으로 초기화 — 현재 사업장 config 재적용
