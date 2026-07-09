@@ -509,9 +509,21 @@
         <fieldset class="fieldset detail-only hidden">
           <legend>투자·비용 (상세)</legend>
           <div class="field buyer-only hidden">
+            <label>매수 입력 방식</label>
+            <div class="sub-seg" id="seg-buymode" role="group" aria-label="매수 입력 방식">
+              <button type="button" data-v="premium" aria-pressed="true">프리미엄(P)</button>
+              <button type="button" data-v="price" aria-pressed="false">실제 매수가</button>
+            </div>
+          </div>
+          <div class="field buy-premium hidden">
             <label for="premium">프리미엄 (P)</label>
             <div class="input-row"><input id="premium" type="number" inputmode="decimal" step="0.1" value="0"><span class="unit">억원</span></div>
             <p class="help">입주권을 매수했다면 지불한 웃돈. <b>매매가 = 권리가액 + P</b>. 원조합원은 0.</p>
+          </div>
+          <div class="field buy-price hidden">
+            <label for="buyPrice">실제 매수가 (매매가)</label>
+            <div class="input-row"><input id="buyPrice" type="number" inputmode="decimal" step="0.1" value="0"><span class="unit">억원</span></div>
+            <p class="help">입주권을 실제로 매수한 총 매매대금. <b>프리미엄 = 매수가 − 권리가액</b>으로 자동 환산됩니다(권리가액보다 싸게 샀으면 P가 음수).</p>
           </div>
           <div class="field">
             <label for="regCost">등기비 · 법무사 · 국민주택채권 등</label>
@@ -765,7 +777,7 @@
         // 공사비 = 세대수 × 세대당연면적 × 평당 = 연면적 52,335평 × 657만 ≈ 3,438억(세대수 1,029로 바꿔도 연면적 고정 → 비례율 불변).
         // 기본 657만원(2024.9 실착공 확정) → 540(관리처분)·695(요구)로 바꿔보세요. 세대수 1,029 = 2026 현행(2021인가 1,070→2025.12 변경 1,060→2026 1,029)
         unitCount:'1029', unitArea:'50.86', unitCost:'657',
-        premium:'0', regCost:'300', loan:'3.6', salePrice:'10.0', holdYears:'5',
+        premium:'0', buyPrice:'0', regCost:'300', loan:'3.6', salePrice:'10.0', holdYears:'5',
         reconGain:'0', longHold:'0',
         annualIncome:'8000', existingPayment:'0', completedPrice:'10.0', loanRate:'4.5', loanTerm:'30',
         regZone:'regulated', houseStatus:'none', loanType:'variable'
@@ -991,7 +1003,8 @@
   var SM = SITE.modes || {};
   var state = {
     ptype: SM.ptype || "rebuild", persp: SM.persp || "owner", mode: SM.mode || "detail",
-    ratemode: SM.ratemode || "auto", costmode: SM.costmode || "plan", gsmode: SM.gsmode || "plan"
+    ratemode: SM.ratemode || "auto", costmode: SM.costmode || "plan", gsmode: SM.gsmode || "plan",
+    buymode: SM.buymode || "premium"
   };
   // "기본값" 태그 판정 기준 = 활성 사업장의 config 값
   var SF = SITE.fields || {};
@@ -1184,7 +1197,18 @@
     var rightsValue = priorAsset * r;
     var contribution = memberPrice - rightsValue;
 
-    var premium = (detail && buyer) ? num("premium")*EOK : 0;
+    // 매수자: '프리미엄(P)' 입력 → 매매가=권리가액+P, 또는 '실제 매수가' 입력 → P=매수가−권리가액(역산)
+    var premium, marketPrice;
+    if(detail && buyer){
+      if(state.buymode==="price"){
+        marketPrice = Math.max(0,num("buyPrice"))*EOK;
+        if(marketPrice<=0) marketPrice = rightsValue;   // 미입력(0)이면 프리미엄 0 취급
+        premium = marketPrice - rightsValue;
+      } else {
+        premium = num("premium")*EOK;
+        marketPrice = rightsValue + premium;
+      }
+    } else { premium = 0; marketPrice = rightsValue; }
     var regCost = detail ? num("regCost")*MAN : 0;
     var acqExempt = detail && $("acqExempt").checked;
     var loan = detail ? num("loan")*EOK : 0;
@@ -1197,8 +1221,7 @@
     var acqTax = Math.max(contribution,0) * acqRate * (1-exemptRate);
     var acqCosts = acqTax + regCost;
 
-    var purchaseCost = buyer ? (rightsValue + premium) : priorAsset;
-    var marketPrice = rightsValue + premium;
+    var purchaseCost = buyer ? marketPrice : priorAsset;
     var totalInvestment = purchaseCost + Math.max(contribution,0) + acqCosts;
     var realInvestment = totalInvestment - loan;
 
@@ -1640,6 +1663,9 @@
     var detail = state.mode==="detail";
     document.querySelectorAll(".detail-only").forEach(function(el){ el.classList.toggle("hidden", !detail); });
     document.querySelectorAll(".buyer-only").forEach(function(el){ el.classList.toggle("hidden", state.persp!=="buyer"); });
+    var isBuyer=state.persp==="buyer";
+    document.querySelectorAll(".buy-premium").forEach(function(el){ el.classList.toggle("hidden", !(isBuyer && state.buymode==="premium")); });
+    document.querySelectorAll(".buy-price").forEach(function(el){ el.classList.toggle("hidden", !(isBuyer && state.buymode==="price")); });
     document.querySelectorAll(".rebuild-only").forEach(function(el){ el.classList.toggle("hidden", state.ptype!=="rebuild"); });
     var auto = detail && state.ratemode==="auto";
     document.querySelectorAll(".rate-auto-only").forEach(function(el){ el.classList.toggle("hidden", !auto); });
@@ -1676,6 +1702,7 @@
   bindSeg("seg-ratemode","ratemode");
   bindSeg("seg-costmode","costmode");
   bindSeg("seg-gsmode","gsmode");
+  bindSeg("seg-buymode","buymode");
 
   // ---------- 사업장 프리셋 적용 (SITE REGISTRY 기반) ----------
   function setSeg(segId, v){
@@ -1691,8 +1718,9 @@
     var m=site.modes||{};
     if(m.ptype) state.ptype=m.ptype; if(m.persp) state.persp=m.persp; if(m.mode) state.mode=m.mode;
     if(m.ratemode) state.ratemode=m.ratemode; if(m.costmode) state.costmode=m.costmode; if(m.gsmode) state.gsmode=m.gsmode;
+    state.buymode=m.buymode||"premium";
     setSeg("seg-persp",state.persp); setSeg("seg-mode",state.mode);
-    setSeg("seg-ratemode",state.ratemode); setSeg("seg-costmode",state.costmode); setSeg("seg-gsmode",state.gsmode);
+    setSeg("seg-ratemode",state.ratemode); setSeg("seg-costmode",state.costmode); setSeg("seg-gsmode",state.gsmode); setSeg("seg-buymode",state.buymode);
     syncRateModeSeg();
     // 평형별 계획 (세대·면적·평당가) — 세대·면적은 고정, 평당가만 조정 대상
     (site.plan||[]).forEach(function(r,i){ pset("pl_area_"+i,r.area); pset("pl_total_"+i,r.total); pset("pl_gen_"+i,r.gen); pset("pl_price_"+i,r.price); });
